@@ -1,392 +1,772 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>Star Collector</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: #1a1a2e;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    font-family: 'Courier New', monospace;
-    color: #fff;
-    overflow: hidden;
-  }
-  h1 {
-    font-size: 22px;
-    letter-spacing: 4px;
-    color: #f5d020;
-    margin-bottom: 12px;
-    text-transform: uppercase;
-  }
-  #hud {
-    display: flex;
-    gap: 32px;
-    margin-bottom: 10px;
-    font-size: 14px;
-    letter-spacing: 2px;
-    color: #ccc;
-  }
-  #hud span { color: #f5d020; font-size: 16px; font-weight: bold; }
-  canvas {
-    display: block;
-    image-rendering: pixelated;
-    border: 3px solid #f5d020;
-    border-radius: 4px;
-  }
-  #hint {
-    margin-top: 10px;
-    font-size: 12px;
-    color: #888;
-    letter-spacing: 2px;
-  }
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  background:#1a1a2e;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;min-height:100vh;
+  font-family:'Courier New',monospace;color:#fff;overflow:hidden;
+  user-select:none;
+}
+h1{font-size:19px;letter-spacing:4px;color:#f5d020;margin-bottom:6px;text-transform:uppercase;}
+#hud{display:flex;gap:18px;margin-bottom:6px;font-size:12px;letter-spacing:2px;color:#aaa;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#f5d020;font-weight:bold;}
+#level-bar{display:flex;gap:5px;margin-bottom:6px;align-items:center;}
+.lvl-dot{width:11px;height:11px;border-radius:50%;border:2px solid #555;background:#1a1a2e;transition:background .3s,border-color .3s;}
+.lvl-dot.done{background:#f5d020;border-color:#f5d020;}
+.lvl-dot.current{background:#fff;border-color:#f5d020;}
+#toolbar{
+  display:flex;gap:6px;margin-bottom:6px;align-items:center;
+  background:#16213e;border:2px solid #333;border-radius:6px;padding:6px 10px;
+}
+.tool-btn{
+  background:#0f172a;border:2px solid #333;border-radius:4px;
+  color:#aaa;font-family:'Courier New',monospace;font-size:11px;
+  letter-spacing:1px;padding:5px 10px;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s;
+  text-transform:uppercase;
+}
+.tool-btn:hover{background:#1e293b;border-color:#666;color:#fff;}
+.tool-btn.active{background:#f5d020;border-color:#f5d020;color:#1a1a2e;font-weight:bold;}
+.tool-btn.locked{opacity:.35;cursor:not-allowed;}
+#tool-hint{font-size:10px;color:#555;letter-spacing:1px;margin-left:4px;}
+canvas{display:block;image-rendering:pixelated;border:3px solid #f5d020;border-radius:4px;}
+#hint{margin-top:6px;font-size:11px;color:#555;letter-spacing:1px;}
 
-  #overlay {
-    position: absolute;
-    top: 0; left: 0; right: 0; bottom: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(10,10,20,0.82);
-  }
-  #overlay-box {
-    background: #16213e;
-    border: 3px solid #f5d020;
-    border-radius: 8px;
-    padding: 40px 48px;
-    text-align: center;
-    max-width: 340px;
-  }
-  #overlay-title {
-    font-size: 28px;
-    color: #f5d020;
-    letter-spacing: 4px;
-    text-transform: uppercase;
-    margin-bottom: 12px;
-  }
-  #overlay-msg {
-    font-size: 14px;
-    color: #aaa;
-    line-height: 1.7;
-    margin-bottom: 28px;
-    letter-spacing: 1px;
-  }
-  #overlay-msg strong { color: #f5d020; }
-  #replay-btn {
-    background: #f5d020;
-    color: #1a1a2e;
-    border: none;
-    padding: 12px 36px;
-    font-family: 'Courier New', monospace;
-    font-size: 15px;
-    font-weight: bold;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    cursor: pointer;
-    border-radius: 4px;
-    transition: transform 0.1s, background 0.15s;
-  }
-  #replay-btn:hover { background: #ffe857; transform: scale(1.04); }
-  #replay-btn:active { transform: scale(0.97); }
+#overlay{
+  position:absolute;top:0;left:0;right:0;bottom:0;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(10,10,20,.88);border-radius:3px;
+}
+#overlay-box{
+  background:#16213e;border:3px solid #f5d020;border-radius:8px;
+  padding:28px 36px;text-align:center;max-width:370px;
+}
+#overlay-title{font-size:24px;color:#f5d020;letter-spacing:4px;text-transform:uppercase;margin-bottom:10px;}
+#overlay-msg{font-size:13px;color:#aaa;line-height:1.85;margin-bottom:20px;letter-spacing:.5px;}
+#overlay-msg strong{color:#f5d020;}
+#overlay-msg .red{color:#e74c3c;}
+.btn{
+  background:#f5d020;color:#1a1a2e;border:none;
+  padding:10px 26px;font-family:'Courier New',monospace;
+  font-size:13px;font-weight:bold;letter-spacing:3px;
+  text-transform:uppercase;cursor:pointer;border-radius:4px;
+  transition:transform .1s,background .15s;margin:4px;
+}
+.btn:hover{background:#ffe857;transform:scale(1.04);}
+.btn:active{transform:scale(.97);}
+.btn.sec{background:transparent;color:#f5d020;border:2px solid #f5d020;}
+.btn.sec:hover{background:rgba(245,208,32,.1);}
+.btn.red{background:#e74c3c;color:#fff;}
+.btn.red:hover{background:#ff6b5b;}
 
-  .star-burst {
-    position: absolute;
-    pointer-events: none;
-    font-size: 20px;
-    animation: burst 0.7s ease-out forwards;
-  }
-  @keyframes burst {
-    0%   { opacity:1; transform: scale(0.5) translateY(0); }
-    100% { opacity:0; transform: scale(1.6) translateY(-40px); }
-  }
+.pop{
+  position:fixed;pointer-events:none;font-size:14px;font-weight:bold;
+  font-family:'Courier New',monospace;letter-spacing:2px;
+  animation:popup .9s ease-out forwards;
+}
+@keyframes popup{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:0;transform:translateY(-55px) scale(1.5);}}
+.burst{position:fixed;pointer-events:none;font-size:20px;animation:bst .7s ease-out forwards;}
+@keyframes bst{0%{opacity:1;transform:scale(.4);}100%{opacity:0;transform:scale(2) translateY(-30px);}}
+
+#shake{animation:shk .35s ease;}
+@keyframes shk{0%,100%{transform:translateX(0);}20%{transform:translateX(-8px);}40%{transform:translateX(8px);}60%{transform:translateX(-5px);}80%{transform:translateX(5px);}}
 </style>
 </head>
 <body>
-
 <h1>★ Star Collector ★</h1>
 <div id="hud">
-  STARS: <span id="hud-score">0</span> &nbsp;/&nbsp; <span id="hud-total">0</span>
-  &nbsp;&nbsp;&nbsp;
-  TIME: <span id="hud-time">0</span>s
+  LVL:<span id="hud-level">1</span>
+  STARS:<span id="hud-score">0</span>/<span id="hud-total">0</span>
+  TIME:<span id="hud-time">0</span>s
+  LIVES:<span id="hud-lives">❤️❤️❤️</span>
+  BONUS:<span id="hud-bonus">0</span>
 </div>
-<div style="position:relative;">
+<div id="level-bar"></div>
+<div id="toolbar">
+  <button class="tool-btn active" id="btn-move" onclick="setTool('move')">🧍 Move</button>
+  <button class="tool-btn locked" id="btn-pick" onclick="setTool('pickaxe')">⛏ Pickaxe <span id="pick-lv">(Lv2+)</span></button>
+  <button class="tool-btn locked" id="btn-bomb" onclick="setTool('bombscan')">🔍 Scan <span id="scan-lv">(Lv3+)</span></button>
+  <span id="tool-hint">move with arrow keys / wasd</span>
+</div>
+<div style="position:relative;" id="game-wrap">
   <canvas id="c"></canvas>
   <div id="overlay">
     <div id="overlay-box">
       <div id="overlay-title">Star Collector</div>
-      <div id="overlay-msg">Collect all the stars!<br>Use <strong>arrow keys</strong> or <strong>WASD</strong><br>to move your character.</div>
-      <button id="replay-btn" onclick="startGame()">▶ Play</button>
+      <div id="overlay-msg">
+        Collect all stars to advance!<br>
+        Use <strong>arrow keys / WASD</strong> to move.<br><br>
+        <strong>⛏ Pickaxe</strong> (unlocks Lv2) — click any<br>
+        rock barrier to smash it. Some hide <strong>★ stars</strong>,<br>
+        others hide <span class="red">💣 bombs</span> — hit a bomb and<br>
+        you lose a life. <strong>3 lives per level.</strong><br><br>
+        <strong>🔍 Scan</strong> (unlocks Lv3) — reveals whether<br>
+        an adjacent rock is safe or dangerous.<br><br>
+        Press <strong>Q</strong> to quit to menu.
+      </div>
+      <button class="btn" onclick="startGame()">▶ Play</button>
     </div>
   </div>
 </div>
-<div id="hint">arrow keys / wasd to move</div>
+<div id="hint">arrows/wasd · pickaxe: click rock · scan: inspect rock · Q: quit</div>
 
 <script>
-const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
-ctx.imageSmoothingEnabled = false;
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+ctx.imageSmoothingEnabled=false;
 
-const TILE = 20, COLS = 20, ROWS = 15;
-canvas.width  = COLS * TILE;
-canvas.height = ROWS * TILE;
+const TILE=20,COLS=20,ROWS=15;
+canvas.width=COLS*TILE; canvas.height=ROWS*TILE;
 
-const T = { GRASS:0, DIRT:1, STONE:2, WATER:3, TREE:4, FLOWER:5 };
+const T={GRASS:0,DIRT:1,STONE:2,WATER:3,TREE:4,FLOWER:5,ICE:6,LAVA:7,SAND:8,SNOW:9,BARRIER:10,CRACKED:11};
 
-const COLORS = {
-  [T.GRASS]:  { base:'#3a7d2c', hi:'#4e9e3a', lo:'#2d6220' },
-  [T.DIRT]:   { base:'#8B5E3C', hi:'#a3704a', lo:'#6e4828' },
-  [T.STONE]:  { base:'#7a7a7a', hi:'#919191', lo:'#606060' },
-  [T.WATER]:  { base:'#1a6fa8', hi:'#2282c4', lo:'#135a8a' },
-  [T.TREE]:   { base:'#2d5a1b', hi:'#3a7022', lo:'#1e3e10' },
-  [T.FLOWER]: { base:'#4e9e3a', hi:'#5ab044', lo:'#3a7d2c' },
+const COLORS={
+  [T.GRASS]: {base:'#3a7d2c',hi:'#4e9e3a',lo:'#2d6220'},
+  [T.DIRT]:  {base:'#8B5E3C',hi:'#a3704a',lo:'#6e4828'},
+  [T.STONE]: {base:'#7a7a7a',hi:'#919191',lo:'#606060'},
+  [T.WATER]: {base:'#1a6fa8',hi:'#2282c4',lo:'#135a8a'},
+  [T.TREE]:  {base:'#2d5a1b',hi:'#3a7022',lo:'#1e3e10'},
+  [T.FLOWER]:{base:'#4e9e3a',hi:'#5ab044',lo:'#3a7d2c'},
+  [T.ICE]:   {base:'#a8d8ea',hi:'#c8eaf8',lo:'#7ab8d0'},
+  [T.LAVA]:  {base:'#c0392b',hi:'#e74c3c',lo:'#922b21'},
+  [T.SAND]:  {base:'#c8a84b',hi:'#d4b85a',lo:'#b89638'},
+  [T.SNOW]:  {base:'#dde8f0',hi:'#eef4f8',lo:'#b8ccd8'},
+  [T.BARRIER]:{base:'#4a3f35',hi:'#6b5c50',lo:'#332b24'},
+  [T.CRACKED]:{base:'#5a4a3f',hi:'#7a6458',lo:'#3d3028'},
 };
 
-function rng(seed) {
-  let s = seed >>> 0;
-  return () => { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >>> 0) / 0xffffffff; };
-}
+// tools unlocked per level index (0-based)
+const TOOL_UNLOCK={pickaxe:1, bombscan:2};
 
-let map, stars, player, keys, gameState, elapsed, startTime, animFrame;
-
-const STAR_POSITIONS = [
-  [2,2],[5,1],[8,3],[12,1],[17,2],
-  [1,7],[4,5],[9,6],[14,4],[18,6],
-  [3,10],[7,9],[11,11],[15,9],[18,12],
-  [2,13],[6,12],[10,13],[14,12],[17,13],
+const LEVELS=[
+  {
+    name:'Green Fields',   bg:'#1a1a2e',borderColor:'#f5d020',
+    starCount:6, tiles:[T.GRASS,T.FLOWER,T.DIRT],
+    walkObstacles:[T.TREE,T.WATER,T.BARRIER],
+    fillTiles:[T.TREE,T.WATER], obstacleDensity:.12,
+    seed:42,  startPos:[10,7],
+    description:'A gentle meadow. No rock surprises yet.',
+    barrierCount:0, bombRatio:0,
+  },
+  {
+    name:'Rocky Pass',     bg:'#1a1a2e',borderColor:'#aaa',
+    starCount:8, tiles:[T.STONE,T.DIRT,T.GRASS],
+    walkObstacles:[T.TREE,T.WATER,T.BARRIER],
+    fillTiles:[T.TREE,T.WATER], obstacleDensity:.15,
+    seed:77,  startPos:[2,7],
+    description:'Rocks hide stars. But some are traps!',
+    barrierCount:8, bombRatio:.3,
+  },
+  {
+    name:'Desert Dunes',   bg:'#2a1a0e',borderColor:'#e8a020',
+    starCount:10, tiles:[T.SAND,T.DIRT,T.STONE],
+    walkObstacles:[T.TREE,T.WATER,T.BARRIER],
+    fillTiles:[T.TREE,T.WATER], obstacleDensity:.14,
+    seed:133, startPos:[10,7],
+    description:'Use Scan to sniff out bombs before striking.',
+    barrierCount:10, bombRatio:.4,
+  },
+  {
+    name:'Frozen Tundra',  bg:'#0d1b2a',borderColor:'#a8d8ea',
+    starCount:12, tiles:[T.ICE,T.SNOW,T.STONE],
+    walkObstacles:[T.WATER,T.TREE,T.BARRIER],
+    fillTiles:[T.WATER,T.TREE], obstacleDensity:.17,
+    seed:211, startPos:[1,1],
+    description:'Dense rocks. Scan is your best friend.',
+    barrierCount:13, bombRatio:.45,
+  },
+  {
+    name:'Volcano Peak',   bg:'#1a0a0a',borderColor:'#e74c3c',
+    starCount:14, tiles:[T.DIRT,T.STONE,T.SAND],
+    walkObstacles:[T.WATER,T.TREE,T.BARRIER],
+    fillTiles:[T.WATER,T.TREE], obstacleDensity:.15,
+    seed:303, startPos:[10,7],
+    description:'Final test. High bomb rate. Think before you swing.',
+    barrierCount:16, bombRatio:.5,
+    lavaDecor:true,
+  },
 ];
 
-function buildMap() {
-  const r = rng(7);
-  const m = [];
-  for (let row = 0; row < ROWS; row++) {
-    m[row] = [];
-    for (let col = 0; col < COLS; col++) {
-      if (row===0||row===ROWS-1||col===0||col===COLS-1) { m[row][col]=T.WATER; continue; }
-      const v = r();
-      if (v < 0.07) m[row][col] = T.WATER;
-      else if (v < 0.13) m[row][col] = T.STONE;
-      else if (v < 0.19) m[row][col] = T.TREE;
-      else if (v < 0.24) m[row][col] = T.DIRT;
-      else if (v < 0.27) m[row][col] = T.FLOWER;
-      else m[row][col] = T.GRASS;
+function rng(seed){
+  let s=seed>>>0;
+  return ()=>{s^=s<<13;s^=s>>17;s^=s<<5;return (s>>>0)/0xffffffff;};
+}
+
+let map, stars, barrierData, player, keys, gameState;
+let elapsed, startTime, animFrame;
+let currentLevel=0, totalScore=0, levelTimes=[];
+let activeTool='move';
+let barrierHits={};
+let scanReveal={};   // key -> 'star'|'bomb' shown for a few seconds
+let scanTimers={};
+let lives=3;
+let shaking=false;
+let tick=0;
+
+// ─── TOOL SYSTEM ──────────────────────────────────────────────────────────────
+function setTool(t){
+  if(t==='pickaxe' && currentLevel < TOOL_UNLOCK.pickaxe) return;
+  if(t==='bombscan'&& currentLevel < TOOL_UNLOCK.bombscan) return;
+  activeTool=t;
+  document.getElementById('btn-move').classList.toggle('active',t==='move');
+  document.getElementById('btn-pick').classList.toggle('active',t==='pickaxe');
+  document.getElementById('btn-bomb').classList.toggle('active',t==='bombscan');
+  canvas.style.cursor=(t==='move')?'default':'crosshair';
+  const hints={
+    move:'move with arrow keys / wasd',
+    pickaxe:'click a rock to break it — careful of bombs!',
+    bombscan:'click a nearby rock to scan if it\'s a star or bomb',
+  };
+  document.getElementById('tool-hint').textContent=hints[t];
+}
+
+function refreshToolbar(){
+  const pickBtn=document.getElementById('btn-pick');
+  const bombBtn=document.getElementById('btn-bomb');
+  const pickUnlocked=currentLevel>=TOOL_UNLOCK.pickaxe;
+  const bombUnlocked=currentLevel>=TOOL_UNLOCK.bombscan;
+  pickBtn.classList.toggle('locked',!pickUnlocked);
+  bombBtn.classList.toggle('locked',!bombUnlocked);
+  document.getElementById('pick-lv').textContent=pickUnlocked?'':'(Lv2+)';
+  document.getElementById('scan-lv').textContent=bombUnlocked?'':'(Lv3+)';
+  if(activeTool==='pickaxe'&&!pickUnlocked) setTool('move');
+  if(activeTool==='bombscan'&&!bombUnlocked) setTool('move');
+}
+
+// ─── MAP BUILDING ─────────────────────────────────────────────────────────────
+function isSolid(tx,ty){
+  if(tx<0||ty<0||tx>=COLS||ty>=ROWS) return true;
+  return LEVELS[currentLevel].walkObstacles.includes(map[ty][tx]);
+}
+
+function buildMap(lvl){
+  const r=rng(lvl.seed);
+  const m=[];
+  const base=lvl.tiles[0],alt=lvl.tiles[1]||T.GRASS,th=lvl.tiles[2]||T.STONE;
+  for(let row=0;row<ROWS;row++){
+    m[row]=[];
+    for(let col=0;col<COLS;col++){
+      if(row===0||row===ROWS-1||col===0||col===COLS-1){m[row][col]=lvl.fillTiles[0];continue;}
+      const v=r();
+      if(v<lvl.obstacleDensity*.5)       m[row][col]=lvl.fillTiles[0];
+      else if(v<lvl.obstacleDensity*.8)  m[row][col]=lvl.fillTiles[1]||lvl.fillTiles[0];
+      else if(v<lvl.obstacleDensity)     m[row][col]=th;
+      else if(v<lvl.obstacleDensity+.07) m[row][col]=alt;
+      else                               m[row][col]=base;
     }
   }
-  m[7][10] = T.GRASS;
+  const [sx,sy]=lvl.startPos;
+  for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+    const nx=sx+dx,ny=sy+dy;
+    if(nx>0&&nx<COLS-1&&ny>0&&ny<ROWS-1) m[ny][nx]=base;
+  }
   return m;
 }
 
-function isSolid(tx, ty) {
-  if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return true;
-  const t = map[ty][tx];
-  return t === T.WATER || t === T.TREE;
+// barrierData[key] = {x,y,type:'star'|'bomb',hits:0}
+function placeBarriers(lvl){
+  const r=rng(lvl.seed+500);
+  const bd={};
+  let count=0,tries=0;
+  while(count<lvl.barrierCount&&tries<3000){
+    tries++;
+    const x=1+Math.floor(r()*(COLS-2));
+    const y=1+Math.floor(r()*(ROWS-2));
+    if(isSolid(x,y)) continue;
+    const [sx,sy]=lvl.startPos;
+    if(Math.abs(x-sx)<=3&&Math.abs(y-sy)<=3) continue;
+    const key=`${x},${y}`;
+    if(bd[key]) continue;
+    const type=r()<lvl.bombRatio?'bomb':'star';
+    map[y][x]=T.BARRIER;
+    bd[key]={x,y,type,hits:0};
+    count++;
+  }
+  return bd;
 }
 
-function startGame() {
-  if (animFrame) cancelAnimationFrame(animFrame);
-  map = buildMap();
-  stars = STAR_POSITIONS.filter(([x,y]) => !isSolid(x,y)).map(([x,y]) => ({x,y,collected:false}));
-  document.getElementById('hud-total').textContent = stars.length;
-  player = {
-    tx: 10, ty: 7,
-    px: 10*TILE, py: 7*TILE,
-    dir: 2, moving: false,
-    frame: 0, fTimer: 0,
-    score: 0
+function placeStars(lvl){
+  const r=rng(lvl.seed+999);
+  const placed=[];
+  let tries=0;
+  while(placed.length<lvl.starCount&&tries<3000){
+    tries++;
+    const x=1+Math.floor(r()*(COLS-2));
+    const y=1+Math.floor(r()*(ROWS-2));
+    if(isSolid(x,y)) continue;
+    if(placed.some(s=>s.x===x&&s.y===y)) continue;
+    const [sx,sy]=lvl.startPos;
+    if(Math.abs(x-sx)<=2&&Math.abs(y-sy)<=2) continue;
+    placed.push({x,y,collected:false});
+  }
+  return placed;
+}
+
+// ─── LEVEL MANAGEMENT ─────────────────────────────────────────────────────────
+function buildLevelBar(){
+  const bar=document.getElementById('level-bar');
+  bar.innerHTML='';
+  LEVELS.forEach((l,i)=>{
+    const d=document.createElement('div');
+    d.className='lvl-dot'+(i<currentLevel?' done':i===currentLevel?' current':'');
+    d.title=l.name; bar.appendChild(d);
+    if(i<LEVELS.length-1){
+      const line=document.createElement('div');
+      line.style.cssText=`width:16px;height:2px;background:${i<currentLevel?'#f5d020':'#333'};`;
+      bar.appendChild(line);
+    }
+  });
+}
+
+function updateLivesHUD(){
+  document.getElementById('hud-lives').textContent='❤️'.repeat(lives)+'🖤'.repeat(3-lives);
+}
+
+function startGame(){
+  if(animFrame) cancelAnimationFrame(animFrame);
+  currentLevel=0; totalScore=0; levelTimes=[];
+  lives=3;
+  setTool('move');
+  loadLevel();
+}
+
+function loadLevel(){
+  if(animFrame) cancelAnimationFrame(animFrame);
+  barrierHits={}; scanReveal={}; scanTimers={};
+  const lvl=LEVELS[currentLevel];
+  document.body.style.background=lvl.bg;
+  canvas.style.borderColor=lvl.borderColor;
+  document.getElementById('hud-level').textContent=currentLevel+1;
+  document.getElementById('hud-bonus').textContent=0;
+  buildLevelBar();
+  refreshToolbar();
+  map=buildMap(lvl);
+  barrierData=placeBarriers(lvl);
+  stars=placeStars(lvl);
+  document.getElementById('hud-total').textContent=stars.length;
+  document.getElementById('hud-score').textContent=0;
+  updateLivesHUD();
+  const [sx,sy]=lvl.startPos;
+  player={
+    tx:sx,ty:sy,px:sx*TILE,py:sy*TILE,
+    dir:2,moving:false,frame:0,fTimer:0,
+    score:0,bonusScore:0,
   };
-  keys = {};
-  gameState = 'playing';
-  elapsed = 0;
-  startTime = performance.now();
-  document.getElementById('overlay').style.display = 'none';
+  keys={};
+  gameState='playing';
+  elapsed=0; startTime=performance.now();
+  document.getElementById('overlay').style.display='none';
   loop();
 }
 
-const DIRS = [[0,-1],[0,1],[-1,0],[1,0]];
-const KEY_DIR = {
-  ArrowUp:0, w:0, W:0,
-  ArrowDown:1, s:1, S:1,
-  ArrowLeft:2, a:2, A:2,
-  ArrowRight:3, d:3, D:3,
-};
+// ─── INPUT ────────────────────────────────────────────────────────────────────
+canvas.addEventListener('click',e=>{
+  if(gameState!=='playing') return;
+  if(activeTool!=='pickaxe'&&activeTool!=='bombscan') return;
 
-document.addEventListener('keydown', e => {
-  if (KEY_DIR[e.key] !== undefined) { keys[e.key] = true; e.preventDefault(); }
+  const rect=canvas.getBoundingClientRect();
+  const scaleX=canvas.width/rect.width, scaleY=canvas.height/rect.height;
+  const mx=Math.floor((e.clientX-rect.left)*scaleX/TILE);
+  const my=Math.floor((e.clientY-rect.top)*scaleY/TILE);
+  if(mx<0||my<0||mx>=COLS||my>=ROWS) return;
+
+  const t=map[my][mx];
+  if(t!==T.BARRIER&&t!==T.CRACKED) return;
+
+  const dist=Math.abs(mx-player.tx)+Math.abs(my-player.ty);
+  if(dist>2){spawnPopAt(mx,my,'TOO FAR','#e74c3c');return;}
+
+  const key=`${mx},${my}`;
+  const bdata=barrierData[key];
+
+  if(activeTool==='bombscan'){
+    if(currentLevel<TOOL_UNLOCK.bombscan) return;
+    if(!bdata) return;
+    const result=bdata.type==='star'?'⭐ SAFE':'💣 BOMB';
+    const col=bdata.type==='star'?'#f5d020':'#e74c3c';
+    scanReveal[key]=bdata.type;
+    spawnPopAt(mx,my,result,col);
+    if(scanTimers[key]) clearTimeout(scanTimers[key]);
+    scanTimers[key]=setTimeout(()=>{delete scanReveal[key];delete scanTimers[key];},3000);
+    return;
+  }
+
+  // pickaxe hit
+  if(!bdata){
+    // already cleared barrier but tile not reset? just clear
+    map[my][mx]=LEVELS[currentLevel].tiles[0];
+    return;
+  }
+
+  bdata.hits++;
+  const hitsNeeded=2;
+
+  if(bdata.hits>=hitsNeeded){
+    // smash
+    map[my][mx]=LEVELS[currentLevel].tiles[0];
+    delete barrierData[key];
+    delete barrierHits[key];
+    if(scanTimers[key]){clearTimeout(scanTimers[key]);delete scanReveal[key];delete scanTimers[key];}
+
+    if(bdata.type==='star'){
+      // add bonus star on tile
+      stars.push({x:mx,y:my,collected:false,bonus:true});
+      const total=stars.filter(s=>!s.collected).length;
+      document.getElementById('hud-total').textContent=stars.length;
+      spawnBurst(mx,my,'★','#ffe857');
+      spawnPopAt(mx,my,'BONUS ★','#ffe857');
+    } else {
+      // bomb!
+      triggerBomb(mx,my);
+    }
+  } else {
+    map[my][mx]=T.CRACKED;
+    spawnPopAt(mx,my,'CRACK!','#e8a020');
+  }
 });
-document.addEventListener('keyup', e => { delete keys[e.key]; });
 
-let tick = 0;
+function triggerBomb(mx,my){
+  spawnBurst(mx,my,'💥','#e74c3c');
+  spawnPopAt(mx,my,'BOOM!','#e74c3c');
+  // shake
+  const wrap=document.getElementById('game-wrap');
+  wrap.id='shake'; void wrap.offsetWidth; wrap.id='game-wrap';
 
-function update() {
-  if (gameState !== 'playing') return;
-  elapsed = ((performance.now() - startTime) / 1000)|0;
-  document.getElementById('hud-time').textContent = elapsed;
+  lives--;
+  updateLivesHUD();
+  if(lives<=0){
+    setTimeout(()=>showGameOver(),400);
+  } else {
+    spawnPopAt(mx,my-1,`${lives} LIVES LEFT`,'#e74c3c');
+  }
+}
 
-  if (!player.moving) {
-    for (const [key, di] of Object.entries(KEY_DIR)) {
-      if (keys[key]) {
-        player.dir = di;
-        const [dx,dy] = DIRS[di];
-        const nx = player.tx + dx, ny = player.ty + dy;
-        if (!isSolid(nx, ny)) {
-          player.tx = nx; player.ty = ny;
-          player.moving = true;
-        }
+const DIRS=[[0,-1],[0,1],[-1,0],[1,0]];
+const KEY_DIR={ArrowUp:0,w:0,W:0,ArrowDown:1,s:1,S:1,ArrowLeft:2,a:2,A:2,ArrowRight:3,d:3,D:3};
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='q'||e.key==='Q'){if(gameState==='playing')showQuitConfirm();return;}
+  // number keys to switch tools
+  if(e.key==='1') setTool('move');
+  if(e.key==='2'&&currentLevel>=TOOL_UNLOCK.pickaxe) setTool('pickaxe');
+  if(e.key==='3'&&currentLevel>=TOOL_UNLOCK.bombscan) setTool('bombscan');
+  if(KEY_DIR[e.key]!==undefined){keys[e.key]=true;e.preventDefault();}
+});
+document.addEventListener('keyup',e=>{delete keys[e.key];});
+
+// ─── UPDATE ───────────────────────────────────────────────────────────────────
+function update(){
+  if(gameState!=='playing') return;
+  elapsed=((performance.now()-startTime)/1000)|0;
+  document.getElementById('hud-time').textContent=elapsed;
+
+  if(!player.moving){
+    for(const [key,di] of Object.entries(KEY_DIR)){
+      if(keys[key]){
+        player.dir=di;
+        const [dx,dy]=DIRS[di];
+        const nx=player.tx+dx,ny=player.ty+dy;
+        if(!isSolid(nx,ny)){player.tx=nx;player.ty=ny;player.moving=true;}
         break;
       }
     }
   }
-
-  if (player.moving) {
-    const tx = player.tx * TILE, ty = player.ty * TILE;
-    const sp = 4;
-    player.px += Math.sign(tx - player.px) * Math.min(sp, Math.abs(tx - player.px));
-    player.py += Math.sign(ty - player.py) * Math.min(sp, Math.abs(ty - player.py));
-    if (player.px === tx && player.py === ty) player.moving = false;
+  if(player.moving){
+    const tx=player.tx*TILE,ty=player.ty*TILE,sp=4;
+    player.px+=Math.sign(tx-player.px)*Math.min(sp,Math.abs(tx-player.px));
+    player.py+=Math.sign(ty-player.py)*Math.min(sp,Math.abs(ty-player.py));
+    if(player.px===tx&&player.py===ty) player.moving=false;
     player.fTimer++;
-    if (player.fTimer >= 6) { player.frame = (player.frame + 1) % 4; player.fTimer = 0; }
-  } else {
-    player.frame = 0;
-  }
+    if(player.fTimer>=6){player.frame=(player.frame+1)%4;player.fTimer=0;}
+  } else {player.frame=0;}
 
-  stars.forEach(s => {
-    if (!s.collected && s.x === player.tx && s.y === player.ty) {
-      s.collected = true;
+  // collect stars
+  stars.forEach(s=>{
+    if(!s.collected&&s.x===player.tx&&s.y===player.ty){
+      s.collected=true;
       player.score++;
-      document.getElementById('hud-score').textContent = player.score;
-      spawnBurst(s.x * TILE + TILE/2, s.y * TILE + TILE/2);
+      totalScore++;
+      if(s.bonus) player.bonusScore++;
+      document.getElementById('hud-score').textContent=player.score;
+      document.getElementById('hud-bonus').textContent=player.bonusScore;
+      spawnBurst(s.x,s.y,s.bonus?'★':'⭐',s.bonus?'#ffe857':'#f5d020');
     }
   });
 
-  if (stars.every(s => s.collected)) {
-    gameState = 'win';
-    showWin();
+  if(stars.filter(s=>!s.bonus).every(s=>s.collected)){
+    gameState='win';
+    levelTimes.push(elapsed);
+    if(currentLevel<LEVELS.length-1) showLevelComplete();
+    else showFinalWin();
   }
 }
 
-function spawnBurst(cx, cy) {
-  const el = document.createElement('div');
-  el.className = 'star-burst';
-  el.textContent = '★';
-  const rect = canvas.getBoundingClientRect();
-  el.style.left = (rect.left + cx - 10) + 'px';
-  el.style.top  = (rect.top  + cy - 10 + window.scrollY) + 'px';
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 750);
-}
+// ─── DRAW ─────────────────────────────────────────────────────────────────────
+function drawTile(row,col){
+  const t=map[row][col];
+  const c=COLORS[t];
+  const x=col*TILE,y=row*TILE;
+  ctx.fillStyle=c.base; ctx.fillRect(x,y,TILE,TILE);
 
-function showWin() {
-  const ov = document.getElementById('overlay');
-  const box = document.getElementById('overlay-box');
-  ov.style.display = 'flex';
-  box.innerHTML = `
-    <div id="overlay-title">You Win!</div>
-    <div id="overlay-msg">
-      All <strong>${stars.length} stars</strong> collected!<br>
-      Time: <strong>${elapsed}s</strong>
-    </div>
-    <button id="replay-btn" onclick="startGame()">↺ Play Again</button>
-  `;
-}
+  if(t===T.GRASS||t===T.SNOW){
+    ctx.fillStyle=c.hi; ctx.fillRect(x+2,y+3,3,2);ctx.fillRect(x+10,y+7,3,2);ctx.fillRect(x+6,y+13,3,2);
+    ctx.fillStyle=c.lo; ctx.fillRect(x+14,y+4,2,2);ctx.fillRect(x+1,y+14,2,2);
+  } else if(t===T.WATER){
+    ctx.fillStyle=c.hi; ctx.fillRect(x+2,y+4,6,3);ctx.fillRect(x+11,y+11,6,3);
+    ctx.fillStyle=c.lo; ctx.fillRect(x+3,y+12,5,2);
+  } else if(t===T.STONE){
+    ctx.fillStyle=c.hi; ctx.fillRect(x+2,y+2,6,5);
+    ctx.fillStyle=c.lo; ctx.fillRect(x+10,y+9,6,5);ctx.fillRect(x+2,y+12,5,4);
+  } else if(t===T.TREE){
+    ctx.fillStyle='#5d3a1a'; ctx.fillRect(x+8,y+11,4,9);
+    ctx.fillStyle=c.base;    ctx.fillRect(x+4,y+3,12,10);
+    ctx.fillStyle=c.hi;      ctx.fillRect(x+6,y+1,8,6);
+    ctx.fillStyle=c.lo;      ctx.fillRect(x+5,y+10,10,2);
+  } else if(t===T.DIRT||t===T.SAND){
+    ctx.fillStyle=c.hi; ctx.fillRect(x+3,y+5,4,3);ctx.fillRect(x+11,y+12,4,3);
+    ctx.fillStyle=c.lo; ctx.fillRect(x+13,y+3,4,3);
+  } else if(t===T.FLOWER){
+    ctx.fillStyle=c.hi;    ctx.fillRect(x+2,y+3,3,2);ctx.fillRect(x+10,y+7,3,2);
+    ctx.fillStyle='#e63946'; ctx.fillRect(x+5,y+8,3,3);ctx.fillRect(x+12,y+13,3,3);
+    ctx.fillStyle='#f5d020'; ctx.fillRect(x+6,y+9,1,1);ctx.fillRect(x+13,y+14,1,1);
+  } else if(t===T.ICE){
+    ctx.fillStyle=c.hi; ctx.fillRect(x+3,y+3,4,4);ctx.fillRect(x+11,y+10,4,4);
+    ctx.fillStyle='rgba(255,255,255,0.35)'; ctx.fillRect(x+2,y+2,2,2);ctx.fillRect(x+14,y+13,2,2);
+  } else if(t===T.LAVA){
+    ctx.fillStyle=c.hi; ctx.fillRect(x+2,y+4,6,3);ctx.fillRect(x+11,y+11,6,3);
+    const f=(Math.sin(tick/12+col*.7)*.5+.5);
+    ctx.fillStyle='#ff6b35'; ctx.globalAlpha=.3+f*.3;
+    ctx.fillRect(x+4,y+2,4,3);ctx.fillRect(x+10,y+9,5,3);
+    ctx.globalAlpha=1;
+  } else if(t===T.BARRIER||t===T.CRACKED){
+    const key=`${col},${row}`;
+    const bdata=barrierData[key];
+    const revealed=scanReveal[key];
 
-function drawTile(row, col) {
-  const t = map[row][col];
-  const c = COLORS[t];
-  const x = col*TILE, y = row*TILE;
-  ctx.fillStyle = c.base;
-  ctx.fillRect(x, y, TILE, TILE);
-  if (t === T.GRASS) {
-    ctx.fillStyle = c.hi;
-    ctx.fillRect(x+2,y+3,3,2); ctx.fillRect(x+10,y+7,3,2); ctx.fillRect(x+6,y+13,3,2);
-    ctx.fillStyle = c.lo;
-    ctx.fillRect(x+14,y+4,2,2); ctx.fillRect(x+1,y+14,2,2);
-  } else if (t === T.WATER) {
-    ctx.fillStyle = c.hi;
-    ctx.fillRect(x+2,y+4,6,3); ctx.fillRect(x+11,y+11,6,3);
-    ctx.fillStyle = c.lo;
-    ctx.fillRect(x+3,y+12,5,2);
-  } else if (t === T.STONE) {
-    ctx.fillStyle = c.hi; ctx.fillRect(x+2,y+2,6,5);
-    ctx.fillStyle = c.lo; ctx.fillRect(x+10,y+9,6,5); ctx.fillRect(x+2,y+12,5,4);
-  } else if (t === T.TREE) {
-    ctx.fillStyle = '#5d3a1a'; ctx.fillRect(x+8,y+11,4,9);
-    ctx.fillStyle = c.base;   ctx.fillRect(x+4,y+3,12,10);
-    ctx.fillStyle = c.hi;     ctx.fillRect(x+6,y+1,8,6);
-    ctx.fillStyle = c.lo;     ctx.fillRect(x+5,y+10,10,2);
-  } else if (t === T.DIRT) {
-    ctx.fillStyle = c.hi; ctx.fillRect(x+3,y+5,4,3); ctx.fillRect(x+11,y+12,4,3);
-    ctx.fillStyle = c.lo; ctx.fillRect(x+13,y+3,4,3);
-  } else if (t === T.FLOWER) {
-    ctx.fillStyle = c.hi; ctx.fillRect(x+2,y+3,3,2); ctx.fillRect(x+10,y+7,3,2);
-    ctx.fillStyle = '#e63946'; ctx.fillRect(x+5,y+8,3,3); ctx.fillRect(x+12,y+13,3,3);
-    ctx.fillStyle = '#f5d020'; ctx.fillRect(x+6,y+9,1,1); ctx.fillRect(x+13,y+14,1,1);
+    if(t===T.BARRIER){
+      // base stone block
+      ctx.fillStyle=c.hi;  ctx.fillRect(x+1,y+1,18,18);
+      ctx.fillStyle=c.lo;  ctx.fillRect(x+1,y+1,18,2);ctx.fillRect(x+1,y+1,2,18);
+      ctx.fillStyle='#333'; ctx.fillRect(x+3,y+3,4,4);ctx.fillRect(x+11,y+3,4,4);
+                            ctx.fillRect(x+3,y+11,4,4);ctx.fillRect(x+11,y+11,4,4);
+      ctx.fillStyle=c.base; ctx.fillRect(x+7,y+7,6,6);
+      // question mark in center
+      ctx.fillStyle='#ddd';
+      ctx.fillRect(x+8,y+8,4,1);ctx.fillRect(x+11,y+9,1,2);ctx.fillRect(x+9,y+11,2,1);
+      ctx.fillRect(x+9,y+13,2,1);
+    } else {
+      // cracked
+      ctx.fillStyle=c.hi; ctx.fillRect(x+1,y+1,18,18);
+      ctx.fillStyle='#333'; ctx.fillRect(x+3,y+3,3,3);ctx.fillRect(x+12,y+4,3,3);
+                             ctx.fillRect(x+4,y+12,3,3);ctx.fillRect(x+11,y+11,3,3);
+      ctx.fillStyle='#e74c3c';
+      ctx.fillRect(x+9,y+1,2,18);ctx.fillRect(x+1,y+9,18,2);
+      ctx.fillRect(x+5,y+5,2,2);ctx.fillRect(x+12,y+12,2,2);
+    }
+
+    // scan reveal overlay
+    if(revealed){
+      ctx.globalAlpha=.75;
+      ctx.fillStyle=revealed==='star'?'rgba(245,208,32,.4)':'rgba(231,76,60,.4)';
+      ctx.fillRect(x+1,y+1,18,18);
+      ctx.globalAlpha=1;
+      ctx.fillStyle=revealed==='star'?'#f5d020':'#e74c3c';
+      ctx.font='12px serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(revealed==='star'?'★':'💣',x+TILE/2,y+TILE/2+1);
+    }
+  }
+
+  if(LEVELS[currentLevel].lavaDecor&&(t===T.DIRT||t===T.STONE||t===T.SAND)){
+    const glow=Math.sin(tick/20+col+row)*.5+.5;
+    ctx.fillStyle=`rgba(200,60,20,${.05+glow*.08})`;
+    ctx.fillRect(x,y,TILE,TILE);
   }
 }
 
-function drawStar(x, y) {
-  const px = x*TILE + TILE/2, py = y*TILE + TILE/2;
-  const bob = Math.sin(tick / 30) * 2.5;
-  const glow = (Math.sin(tick/20)+1)/2;
-  ctx.fillStyle = `rgba(255,240,80,${0.18 + glow*0.12})`;
-  ctx.beginPath(); ctx.arc(px, py+bob, 9, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#f5d020';
-  drawStarShape(px, py+bob, 7, 3.5, 5);
-  ctx.fillStyle = '#fffbe0';
-  drawStarShape(px, py+bob-1, 4, 1.5, 5);
+function drawStar(s){
+  const px=s.x*TILE+TILE/2, py=s.y*TILE+TILE/2;
+  const bob=Math.sin(tick/30+s.x+s.y)*2.5;
+  const color=s.bonus?'#ffe857':'#f5d020';
+  ctx.fillStyle=s.bonus?'rgba(255,240,80,0.3)':'rgba(255,240,80,0.2)';
+  ctx.beginPath();ctx.arc(px,py+bob,9,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=color; drawStarShape(px,py+bob,7,3.5,5);
+  ctx.fillStyle='#fffbe0'; drawStarShape(px,py+bob-1,4,1.5,5);
 }
 
-function drawStarShape(cx, cy, r1, r2, pts) {
+function drawStarShape(cx,cy,r1,r2,pts){
   ctx.beginPath();
-  for (let i=0; i<pts*2; i++) {
-    const a = (i * Math.PI / pts) - Math.PI/2;
-    const r = i%2===0 ? r1 : r2;
-    i===0 ? ctx.moveTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r)
-           : ctx.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r);
+  for(let i=0;i<pts*2;i++){
+    const a=(i*Math.PI/pts)-Math.PI/2, r=i%2===0?r1:r2;
+    i===0?ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r):ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
   }
-  ctx.closePath(); ctx.fill();
+  ctx.closePath();ctx.fill();
 }
 
-function drawPlayer() {
-  const x = player.px, y = player.py;
-  const wf = player.moving ? player.frame % 2 : 0;
-  ctx.fillStyle = '#4a3728'; ctx.fillRect(x+4,y+1,12,7);
-  ctx.fillStyle = '#f4a261'; ctx.fillRect(x+4,y+4,12,8);
-  ctx.fillStyle = '#e8855a'; ctx.fillRect(x+4,y+10,2,2); ctx.fillRect(x+14,y+10,2,2);
-  ctx.fillStyle = '#cc3333'; ctx.fillRect(x+3,y+11,14,8);
-  ctx.fillStyle = '#aa2222'; ctx.fillRect(x+3,y+11,14,3);
-  ctx.fillStyle = '#2b3a67';
-  if (wf===0) {
-    ctx.fillRect(x+4,y+19,5,5); ctx.fillRect(x+11,y+19,5,5);
+function drawPlayer(){
+  const x=player.px,y=player.py;
+  const wf=player.moving?player.frame%2:0;
+  ctx.fillStyle='#4a3728';ctx.fillRect(x+4,y+1,12,7);
+  ctx.fillStyle='#f4a261';ctx.fillRect(x+4,y+4,12,8);
+  ctx.fillStyle='#e8855a';ctx.fillRect(x+4,y+10,2,2);ctx.fillRect(x+14,y+10,2,2);
+  ctx.fillStyle='#cc3333';ctx.fillRect(x+3,y+11,14,8);
+  ctx.fillStyle='#aa2222';ctx.fillRect(x+3,y+11,14,3);
+  ctx.fillStyle='#2b3a67';
+  if(wf===0){ctx.fillRect(x+4,y+19,5,5);ctx.fillRect(x+11,y+19,5,5);}
+  else{ctx.fillRect(x+4,y+19,5,7);ctx.fillRect(x+11,y+18,5,5);}
+  ctx.fillStyle='#5c3d20';ctx.fillRect(x+4,y+23,5,2);ctx.fillRect(x+11,y+22,5,2);
+  if(player.dir===2){ctx.fillStyle='#f4a261';ctx.fillRect(x+1,y+12,4,5);}
+  if(player.dir===3){ctx.fillStyle='#f4a261';ctx.fillRect(x+15,y+12,4,5);}
+  ctx.fillStyle='#4a3728';ctx.fillRect(x+5,y+2,3,2);ctx.fillRect(x+12,y+2,3,2);
+  if(player.dir===0){
+    ctx.fillStyle='#4a3728';ctx.fillRect(x+4,y+4,12,8);
+    ctx.fillStyle='#3a2518';ctx.fillRect(x+6,y+5,3,3);ctx.fillRect(x+11,y+5,3,3);
   } else {
-    ctx.fillRect(x+4,y+19,5,7); ctx.fillRect(x+11,y+18,5,5);
+    ctx.fillStyle='#fff';ctx.fillRect(x+6,y+5,3,3);ctx.fillRect(x+11,y+5,3,3);
+    ctx.fillStyle='#222';ctx.fillRect(x+7,y+6,2,2);ctx.fillRect(x+12,y+6,2,2);
   }
-  ctx.fillStyle = '#5c3d20'; ctx.fillRect(x+4,y+23,5,2); ctx.fillRect(x+11,y+22,5,2);
-  if (player.dir===2) { ctx.fillStyle='#f4a261'; ctx.fillRect(x+1,y+12,4,5); }
-  if (player.dir===3) { ctx.fillStyle='#f4a261'; ctx.fillRect(x+15,y+12,4,5); }
-  ctx.fillStyle = '#4a3728'; ctx.fillRect(x+5,y+2,3,2); ctx.fillRect(x+12,y+2,3,2);
-  ctx.fillStyle = '#fff'; ctx.fillRect(x+6,y+5,3,3); ctx.fillRect(x+11,y+5,3,3);
-  if (player.dir!==0) {
-    ctx.fillStyle='#222'; ctx.fillRect(x+7,y+6,2,2); ctx.fillRect(x+12,y+6,2,2);
+  // tool sprite on character
+  if(activeTool==='pickaxe'){
+    ctx.fillStyle='#e8a020';
+    ctx.fillRect(x+15,y+8,5,2);ctx.fillRect(x+17,y+4,2,6);
+    ctx.fillStyle='#5c3d20';ctx.fillRect(x+17,y+10,2,5);
+  } else if(activeTool==='bombscan'){
+    ctx.fillStyle='#3ad6ff';
+    ctx.fillRect(x+15,y+8,3,6);ctx.fillRect(x+14,y+8,6,2);
+    ctx.fillStyle='#0a8faa';ctx.fillRect(x+16,y+12,2,3);
   }
 }
 
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  for (let r=0; r<ROWS; r++) for (let c=0; c<COLS; c++) drawTile(r,c);
-  stars.forEach(s => { if (!s.collected) drawStar(s.x, s.y); });
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) drawTile(r,c);
+  stars.forEach(s=>{if(!s.collected)drawStar(s);});
   drawPlayer();
 }
 
-function loop() {
-  update();
-  draw();
-  tick++;
-  animFrame = requestAnimationFrame(loop);
+// ─── POP-UPS ──────────────────────────────────────────────────────────────────
+function spawnBurst(tx,ty,char,color){
+  const el=document.createElement('div');
+  el.className='burst';el.textContent=char;el.style.color=color;
+  const rect=canvas.getBoundingClientRect();
+  const scale=rect.width/canvas.width;
+  el.style.left=(rect.left+(tx*TILE+TILE/2)*scale-12)+'px';
+  el.style.top =(rect.top +(ty*TILE+TILE/2)*scale-12)+'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),750);
 }
+
+function spawnPopAt(tx,ty,text,color){
+  const el=document.createElement('div');
+  el.className='pop';el.textContent=text;el.style.color=color;
+  const rect=canvas.getBoundingClientRect();
+  const scale=rect.width/canvas.width;
+  el.style.left=(rect.left+(tx*TILE+TILE/2)*scale-36)+'px';
+  el.style.top =(rect.top +(ty*TILE)*scale-10)+'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),900);
+}
+
+// ─── SCREENS ──────────────────────────────────────────────────────────────────
+function showGameOver(){
+  gameState='gameover';
+  const ov=document.getElementById('overlay');
+  ov.style.display='flex';
+  document.getElementById('overlay-box').innerHTML=`
+    <div id="overlay-title" style="color:#e74c3c">💣 Game Over</div>
+    <div id="overlay-msg">
+      You hit too many bombs on<br>
+      <strong>${LEVELS[currentLevel].name}</strong><br><br>
+      Stars collected: <strong>${player.score}</strong><br>
+      Time: <strong>${elapsed}s</strong><br><br>
+      <span style="font-size:11px;color:#666;">Tip: Use <strong style="color:#f5d020">🔍 Scan</strong> before swinging the pickaxe!</span>
+    </div>
+    <button class="btn red" onclick="reloadLevel()">↺ Retry Level</button>
+    <button class="btn sec" onclick="startGame()">↩ Main Menu</button>
+  `;
+}
+
+function reloadLevel(){
+  lives=3;
+  loadLevel();
+}
+
+function showLevelComplete(){
+  const next=LEVELS[currentLevel+1];
+  const bonusCount=stars.filter(s=>s.bonus&&s.collected).length;
+  const ov=document.getElementById('overlay');
+  ov.style.display='flex';
+  document.getElementById('overlay-box').innerHTML=`
+    <div id="overlay-title">Level ${currentLevel+1} Clear!</div>
+    <div id="overlay-msg">
+      <strong>${LEVELS[currentLevel].name}</strong><br>
+      Stars: <strong>${stars.filter(s=>!s.bonus&&s.collected).length}</strong>
+      ${bonusCount>0?` + <strong style="color:#ffe857">${bonusCount} bonus</strong>`:''}
+      &nbsp;·&nbsp; Time: <strong>${elapsed}s</strong><br>
+      Lives remaining: ${'❤️'.repeat(lives)}<br><br>
+      Next: <strong style="color:#f5d020">${next.name}</strong><br>
+      <span style="font-size:11px;">${next.description}</span>
+      ${next.barrierCount>0?`<br><span style="font-size:11px;color:#888;">Rocks: ${next.barrierCount} · Bomb rate: ${Math.round(next.bombRatio*100)}%</span>`:''}
+      ${currentLevel+1===TOOL_UNLOCK.pickaxe?'<br><span style="color:#f5d020;font-size:12px;">⛏ Pickaxe unlocked!</span>':''}
+      ${currentLevel+1===TOOL_UNLOCK.bombscan?'<br><span style="color:#3ad6ff;font-size:12px;">🔍 Scan unlocked!</span>':''}
+    </div>
+    <button class="btn" onclick="nextLevel()">▶ Next Level</button>
+    <button class="btn sec" onclick="startGame()">↺ Restart</button>
+  `;
+}
+
+function showFinalWin(){
+  const totalTime=levelTimes.reduce((a,b)=>a+b,0);
+  const rating=totalTime<180?'★★★':totalTime<360?'★★☆':'★☆☆';
+  const bonusTotal=stars.filter(s=>s.bonus&&s.collected).length;
+  const ov=document.getElementById('overlay');
+  ov.style.display='flex';
+  document.getElementById('overlay-box').innerHTML=`
+    <div id="overlay-title">🏆 You Win!</div>
+    <div id="overlay-msg">
+      All <strong>5 levels</strong> conquered!<br>
+      Total stars: <strong>${totalScore}</strong> (${bonusTotal} bonus)<br><br>
+      ${LEVELS.map((l,i)=>`<span style="font-size:11px;">${l.name}: <strong>${levelTimes[i]||0}s</strong></span>`).join('<br>')}<br><br>
+      Total time: <strong>${totalTime}s</strong><br>
+      Rating: <strong style="font-size:22px;letter-spacing:4px;">${rating}</strong>
+    </div>
+    <button class="btn" onclick="startGame()">↺ Play Again</button>
+  `;
+}
+
+function showQuitConfirm(){
+  gameState='paused';
+  const ov=document.getElementById('overlay');
+  ov.style.display='flex';
+  document.getElementById('overlay-box').innerHTML=`
+    <div id="overlay-title">Quit?</div>
+    <div id="overlay-msg">Return to main menu?<br>
+      <span style="font-size:11px;color:#555;">Progress on this level will be lost.</span>
+    </div>
+    <button class="btn" onclick="startGame()">↩ Main Menu</button>
+    <button class="btn sec" onclick="resumeGame()">▶ Resume</button>
+  `;
+}
+
+function resumeGame(){
+  gameState='playing';
+  document.getElementById('overlay').style.display='none';
+  startTime=performance.now()-elapsed*1000;
+}
+
+function nextLevel(){
+  currentLevel++;
+  lives=Math.min(lives+1,3); // restore 1 life on level advance
+  loadLevel();
+}
+
+// ─── LOOP ─────────────────────────────────────────────────────────────────────
+function loop(){update();draw();tick++;animFrame=requestAnimationFrame(loop);}
 </script>
 </body>
 </html>
