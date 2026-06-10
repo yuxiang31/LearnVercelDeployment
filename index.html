@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Star Collector</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Courier New', monospace;
+    color: #fff;
+    overflow: hidden;
+  }
+  h1 {
+    font-size: 22px;
+    letter-spacing: 4px;
+    color: #f5d020;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  #hud {
+    display: flex;
+    gap: 32px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #ccc;
+  }
+  #hud span { color: #f5d020; font-size: 16px; font-weight: bold; }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    border: 3px solid #f5d020;
+    border-radius: 4px;
+  }
+  #hint {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #888;
+    letter-spacing: 2px;
+  }
+
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,10,20,0.82);
+  }
+  #overlay-box {
+    background: #16213e;
+    border: 3px solid #f5d020;
+    border-radius: 8px;
+    padding: 40px 48px;
+    text-align: center;
+    max-width: 340px;
+  }
+  #overlay-title {
+    font-size: 28px;
+    color: #f5d020;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  #overlay-msg {
+    font-size: 14px;
+    color: #aaa;
+    line-height: 1.7;
+    margin-bottom: 28px;
+    letter-spacing: 1px;
+  }
+  #overlay-msg strong { color: #f5d020; }
+  #replay-btn {
+    background: #f5d020;
+    color: #1a1a2e;
+    border: none;
+    padding: 12px 36px;
+    font-family: 'Courier New', monospace;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: transform 0.1s, background 0.15s;
+  }
+  #replay-btn:hover { background: #ffe857; transform: scale(1.04); }
+  #replay-btn:active { transform: scale(0.97); }
+
+  .star-burst {
+    position: absolute;
+    pointer-events: none;
+    font-size: 20px;
+    animation: burst 0.7s ease-out forwards;
+  }
+  @keyframes burst {
+    0%   { opacity:1; transform: scale(0.5) translateY(0); }
+    100% { opacity:0; transform: scale(1.6) translateY(-40px); }
+  }
+</style>
+</head>
+<body>
+
+<h1>★ Star Collector ★</h1>
+<div id="hud">
+  STARS: <span id="hud-score">0</span> &nbsp;/&nbsp; <span id="hud-total">0</span>
+  &nbsp;&nbsp;&nbsp;
+  TIME: <span id="hud-time">0</span>s
+</div>
+<div style="position:relative;">
+  <canvas id="c"></canvas>
+  <div id="overlay">
+    <div id="overlay-box">
+      <div id="overlay-title">Star Collector</div>
+      <div id="overlay-msg">Collect all the stars!<br>Use <strong>arrow keys</strong> or <strong>WASD</strong><br>to move your character.</div>
+      <button id="replay-btn" onclick="startGame()">▶ Play</button>
+    </div>
+  </div>
+</div>
+<div id="hint">arrow keys / wasd to move</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const TILE = 20, COLS = 20, ROWS = 15;
+canvas.width  = COLS * TILE;
+canvas.height = ROWS * TILE;
+
+const T = { GRASS:0, DIRT:1, STONE:2, WATER:3, TREE:4, FLOWER:5 };
+
+const COLORS = {
+  [T.GRASS]:  { base:'#3a7d2c', hi:'#4e9e3a', lo:'#2d6220' },
+  [T.DIRT]:   { base:'#8B5E3C', hi:'#a3704a', lo:'#6e4828' },
+  [T.STONE]:  { base:'#7a7a7a', hi:'#919191', lo:'#606060' },
+  [T.WATER]:  { base:'#1a6fa8', hi:'#2282c4', lo:'#135a8a' },
+  [T.TREE]:   { base:'#2d5a1b', hi:'#3a7022', lo:'#1e3e10' },
+  [T.FLOWER]: { base:'#4e9e3a', hi:'#5ab044', lo:'#3a7d2c' },
+};
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >>> 0) / 0xffffffff; };
+}
+
+let map, stars, player, keys, gameState, elapsed, startTime, animFrame;
+
+const STAR_POSITIONS = [
+  [2,2],[5,1],[8,3],[12,1],[17,2],
+  [1,7],[4,5],[9,6],[14,4],[18,6],
+  [3,10],[7,9],[11,11],[15,9],[18,12],
+  [2,13],[6,12],[10,13],[14,12],[17,13],
+];
+
+function buildMap() {
+  const r = rng(7);
+  const m = [];
+  for (let row = 0; row < ROWS; row++) {
+    m[row] = [];
+    for (let col = 0; col < COLS; col++) {
+      if (row===0||row===ROWS-1||col===0||col===COLS-1) { m[row][col]=T.WATER; continue; }
+      const v = r();
+      if (v < 0.07) m[row][col] = T.WATER;
+      else if (v < 0.13) m[row][col] = T.STONE;
+      else if (v < 0.19) m[row][col] = T.TREE;
+      else if (v < 0.24) m[row][col] = T.DIRT;
+      else if (v < 0.27) m[row][col] = T.FLOWER;
+      else m[row][col] = T.GRASS;
+    }
+  }
+  m[7][10] = T.GRASS;
+  return m;
+}
+
+function isSolid(tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return true;
+  const t = map[ty][tx];
+  return t === T.WATER || t === T.TREE;
+}
+
+function startGame() {
+  if (animFrame) cancelAnimationFrame(animFrame);
+  map = buildMap();
+  stars = STAR_POSITIONS.filter(([x,y]) => !isSolid(x,y)).map(([x,y]) => ({x,y,collected:false}));
+  document.getElementById('hud-total').textContent = stars.length;
+  player = {
+    tx: 10, ty: 7,
+    px: 10*TILE, py: 7*TILE,
+    dir: 2, moving: false,
+    frame: 0, fTimer: 0,
+    score: 0
+  };
+  keys = {};
+  gameState = 'playing';
+  elapsed = 0;
+  startTime = performance.now();
+  document.getElementById('overlay').style.display = 'none';
+  loop();
+}
+
+const DIRS = [[0,-1],[0,1],[-1,0],[1,0]];
+const KEY_DIR = {
+  ArrowUp:0, w:0, W:0,
+  ArrowDown:1, s:1, S:1,
+  ArrowLeft:2, a:2, A:2,
+  ArrowRight:3, d:3, D:3,
+};
+
+document.addEventListener('keydown', e => {
+  if (KEY_DIR[e.key] !== undefined) { keys[e.key] = true; e.preventDefault(); }
+});
+document.addEventListener('keyup', e => { delete keys[e.key]; });
+
+let tick = 0;
+
+function update() {
+  if (gameState !== 'playing') return;
+  elapsed = ((performance.now() - startTime) / 1000)|0;
+  document.getElementById('hud-time').textContent = elapsed;
+
+  if (!player.moving) {
+    for (const [key, di] of Object.entries(KEY_DIR)) {
+      if (keys[key]) {
+        player.dir = di;
+        const [dx,dy] = DIRS[di];
+        const nx = player.tx + dx, ny = player.ty + dy;
+        if (!isSolid(nx, ny)) {
+          player.tx = nx; player.ty = ny;
+          player.moving = true;
+        }
+        break;
+      }
+    }
+  }
+
+  if (player.moving) {
+    const tx = player.tx * TILE, ty = player.ty * TILE;
+    const sp = 4;
+    player.px += Math.sign(tx - player.px) * Math.min(sp, Math.abs(tx - player.px));
+    player.py += Math.sign(ty - player.py) * Math.min(sp, Math.abs(ty - player.py));
+    if (player.px === tx && player.py === ty) player.moving = false;
+    player.fTimer++;
+    if (player.fTimer >= 6) { player.frame = (player.frame + 1) % 4; player.fTimer = 0; }
+  } else {
+    player.frame = 0;
+  }
+
+  stars.forEach(s => {
+    if (!s.collected && s.x === player.tx && s.y === player.ty) {
+      s.collected = true;
+      player.score++;
+      document.getElementById('hud-score').textContent = player.score;
+      spawnBurst(s.x * TILE + TILE/2, s.y * TILE + TILE/2);
+    }
+  });
+
+  if (stars.every(s => s.collected)) {
+    gameState = 'win';
+    showWin();
+  }
+}
+
+function spawnBurst(cx, cy) {
+  const el = document.createElement('div');
+  el.className = 'star-burst';
+  el.textContent = '★';
+  const rect = canvas.getBoundingClientRect();
+  el.style.left = (rect.left + cx - 10) + 'px';
+  el.style.top  = (rect.top  + cy - 10 + window.scrollY) + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 750);
+}
+
+function showWin() {
+  const ov = document.getElementById('overlay');
+  const box = document.getElementById('overlay-box');
+  ov.style.display = 'flex';
+  box.innerHTML = `
+    <div id="overlay-title">You Win!</div>
+    <div id="overlay-msg">
+      All <strong>${stars.length} stars</strong> collected!<br>
+      Time: <strong>${elapsed}s</strong>
+    </div>
+    <button id="replay-btn" onclick="startGame()">↺ Play Again</button>
+  `;
+}
+
+function drawTile(row, col) {
+  const t = map[row][col];
+  const c = COLORS[t];
+  const x = col*TILE, y = row*TILE;
+  ctx.fillStyle = c.base;
+  ctx.fillRect(x, y, TILE, TILE);
+  if (t === T.GRASS) {
+    ctx.fillStyle = c.hi;
+    ctx.fillRect(x+2,y+3,3,2); ctx.fillRect(x+10,y+7,3,2); ctx.fillRect(x+6,y+13,3,2);
+    ctx.fillStyle = c.lo;
+    ctx.fillRect(x+14,y+4,2,2); ctx.fillRect(x+1,y+14,2,2);
+  } else if (t === T.WATER) {
+    ctx.fillStyle = c.hi;
+    ctx.fillRect(x+2,y+4,6,3); ctx.fillRect(x+11,y+11,6,3);
+    ctx.fillStyle = c.lo;
+    ctx.fillRect(x+3,y+12,5,2);
+  } else if (t === T.STONE) {
+    ctx.fillStyle = c.hi; ctx.fillRect(x+2,y+2,6,5);
+    ctx.fillStyle = c.lo; ctx.fillRect(x+10,y+9,6,5); ctx.fillRect(x+2,y+12,5,4);
+  } else if (t === T.TREE) {
+    ctx.fillStyle = '#5d3a1a'; ctx.fillRect(x+8,y+11,4,9);
+    ctx.fillStyle = c.base;   ctx.fillRect(x+4,y+3,12,10);
+    ctx.fillStyle = c.hi;     ctx.fillRect(x+6,y+1,8,6);
+    ctx.fillStyle = c.lo;     ctx.fillRect(x+5,y+10,10,2);
+  } else if (t === T.DIRT) {
+    ctx.fillStyle = c.hi; ctx.fillRect(x+3,y+5,4,3); ctx.fillRect(x+11,y+12,4,3);
+    ctx.fillStyle = c.lo; ctx.fillRect(x+13,y+3,4,3);
+  } else if (t === T.FLOWER) {
+    ctx.fillStyle = c.hi; ctx.fillRect(x+2,y+3,3,2); ctx.fillRect(x+10,y+7,3,2);
+    ctx.fillStyle = '#e63946'; ctx.fillRect(x+5,y+8,3,3); ctx.fillRect(x+12,y+13,3,3);
+    ctx.fillStyle = '#f5d020'; ctx.fillRect(x+6,y+9,1,1); ctx.fillRect(x+13,y+14,1,1);
+  }
+}
+
+function drawStar(x, y) {
+  const px = x*TILE + TILE/2, py = y*TILE + TILE/2;
+  const bob = Math.sin(tick / 30) * 2.5;
+  const glow = (Math.sin(tick/20)+1)/2;
+  ctx.fillStyle = `rgba(255,240,80,${0.18 + glow*0.12})`;
+  ctx.beginPath(); ctx.arc(px, py+bob, 9, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#f5d020';
+  drawStarShape(px, py+bob, 7, 3.5, 5);
+  ctx.fillStyle = '#fffbe0';
+  drawStarShape(px, py+bob-1, 4, 1.5, 5);
+}
+
+function drawStarShape(cx, cy, r1, r2, pts) {
+  ctx.beginPath();
+  for (let i=0; i<pts*2; i++) {
+    const a = (i * Math.PI / pts) - Math.PI/2;
+    const r = i%2===0 ? r1 : r2;
+    i===0 ? ctx.moveTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r)
+           : ctx.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+function drawPlayer() {
+  const x = player.px, y = player.py;
+  const wf = player.moving ? player.frame % 2 : 0;
+  ctx.fillStyle = '#4a3728'; ctx.fillRect(x+4,y+1,12,7);
+  ctx.fillStyle = '#f4a261'; ctx.fillRect(x+4,y+4,12,8);
+  ctx.fillStyle = '#e8855a'; ctx.fillRect(x+4,y+10,2,2); ctx.fillRect(x+14,y+10,2,2);
+  ctx.fillStyle = '#cc3333'; ctx.fillRect(x+3,y+11,14,8);
+  ctx.fillStyle = '#aa2222'; ctx.fillRect(x+3,y+11,14,3);
+  ctx.fillStyle = '#2b3a67';
+  if (wf===0) {
+    ctx.fillRect(x+4,y+19,5,5); ctx.fillRect(x+11,y+19,5,5);
+  } else {
+    ctx.fillRect(x+4,y+19,5,7); ctx.fillRect(x+11,y+18,5,5);
+  }
+  ctx.fillStyle = '#5c3d20'; ctx.fillRect(x+4,y+23,5,2); ctx.fillRect(x+11,y+22,5,2);
+  if (player.dir===2) { ctx.fillStyle='#f4a261'; ctx.fillRect(x+1,y+12,4,5); }
+  if (player.dir===3) { ctx.fillStyle='#f4a261'; ctx.fillRect(x+15,y+12,4,5); }
+  ctx.fillStyle = '#4a3728'; ctx.fillRect(x+5,y+2,3,2); ctx.fillRect(x+12,y+2,3,2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(x+6,y+5,3,3); ctx.fillRect(x+11,y+5,3,3);
+  if (player.dir!==0) {
+    ctx.fillStyle='#222'; ctx.fillRect(x+7,y+6,2,2); ctx.fillRect(x+12,y+6,2,2);
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let r=0; r<ROWS; r++) for (let c=0; c<COLS; c++) drawTile(r,c);
+  stars.forEach(s => { if (!s.collected) drawStar(s.x, s.y); });
+  drawPlayer();
+}
+
+function loop() {
+  update();
+  draw();
+  tick++;
+  animFrame = requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
